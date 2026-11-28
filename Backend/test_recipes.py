@@ -256,3 +256,25 @@ def test_generate_passes_through_friendly_errors(app, client):
     res = generate(client, {"ingredients": ["eggs"]})
     assert res.status_code == 503
     assert "busy" in res.get_json()["error"]
+
+
+def test_note_is_sent_to_gemini(app, client):
+    fake = use_fake(app, reply(recipe()))
+    res = generate(client, {"ingredients": ["eggs"], "note": "  a 20-minute   dinner idea "})
+    assert res.status_code == 200
+    assert sent_request(fake.calls[0])["note"] == "a 20-minute dinner idea"
+
+
+def test_no_note_means_none_sent(app, client):
+    fake = use_fake(app, reply(recipe()), reply(recipe()))
+    generate(client, {"ingredients": ["eggs"]})
+    generate(client, {"ingredients": ["eggs"], "note": "   "})
+    assert all("note" not in sent_request(call) for call in fake.calls)
+
+
+@pytest.mark.parametrize("note", ["x" * 201, 5, ["quick"], "quick\x00dinner"])
+def test_bad_note_rejected(app, client, note):
+    fake = use_fake(app, reply(recipe()))
+    res = generate(client, {"ingredients": ["eggs"], "note": note})
+    assert res.status_code == 400
+    assert fake.calls == []

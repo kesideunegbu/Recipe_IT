@@ -100,11 +100,12 @@ Pages that need a login include `<script src="auth.js" defer></script>`, which r
 Request:
 
 ```json
-{ "ingredients": ["eggs", "rice", "spinach"], "servings": 2, "max_minutes": 30 }
+{ "ingredients": ["eggs", "rice", "spinach"], "servings": 2, "max_minutes": 30, "note": "something spicy" }
 ```
 
 - `ingredients`: 1–30 names, each up to 50 characters (letters, digits, spaces and `- ' & , . / ( )`). Trimmed, lowercased and de-duplicated.
 - `servings`: optional, 1–12, default 2. `max_minutes`: optional, 5–240.
+- `note`: optional free-text wish, up to 200 characters (the dashboard chat sends the user's message here). Passed to Gemini as data.
 
 Response `200`:
 

@@ -12,6 +12,7 @@ bp = Blueprint("recipes", __name__, url_prefix="/api/recipes")
 
 MAX_INGREDIENTS = 30
 MAX_INGREDIENT_LENGTH = 50
+MAX_NOTE_LENGTH = 200
 # Letters in any language, digits, spaces and a little punctuation
 # ("half-and-half", "baker's yeast", "salt & pepper", "1/2 lemon").
 _ALLOWED_PUNCTUATION = set(" -'&,./()")
@@ -54,6 +55,21 @@ def _optional_int(data, key, low, high, default):
     return value, None
 
 
+def _optional_note(data):
+    """The user's free-text wish ("a 20-minute dinner"). Return (note, error)."""
+    note = data.get("note")
+    if note is None:
+        return None, None
+    if not isinstance(note, str):
+        return None, "note must be text."
+    note = " ".join(note.split())
+    if len(note) > MAX_NOTE_LENGTH:
+        return None, f"Keep your request under {MAX_NOTE_LENGTH} characters."
+    if not note.isprintable():
+        return None, "note contains characters that aren't allowed."
+    return note or None, None
+
+
 @bp.post("/generate")
 @login_required
 def generate():
@@ -70,13 +86,16 @@ def generate():
     max_minutes, error = _optional_int(data, "max_minutes", 5, 240, default=None)
     if error:
         return jsonify(error=error), 400
+    note, error = _optional_note(data)
+    if error:
+        return jsonify(error=error), 400
 
     generator = current_app.extensions.get("recipe_generator")
     if generator is None:
         return jsonify(error="Recipe generation is not available right now."), 503
 
     try:
-        recipes, model = generator.generate(ingredients, servings, max_minutes)
+        recipes, model = generator.generate(ingredients, servings, max_minutes, note)
     except GenerationError as exc:
         return jsonify(error=exc.message), exc.status
 
