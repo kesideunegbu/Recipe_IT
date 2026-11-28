@@ -1,73 +1,63 @@
-
-// Sign-up page: create the account, then log in and go to the main page.
-
-const registerForm = document.getElementById("register-form");
-const emailInput = document.getElementById("email");
-const passwordInput = document.getElementById("password");
-const togglePassword = document.getElementById("toggle-password");
+const form = document.getElementById("register-form");
+const email = document.getElementById("email");
+const password = document.getElementById("password");
+const confirmation = document.getElementById("confirm-password");
+const toggle = document.getElementById("toggle-password");
+const submit = form.querySelector('button[type="submit"]');
 const message = document.getElementById("message");
 
-togglePassword.addEventListener("click", function () {
-    const isHidden = passwordInput.type === "password";
-    passwordInput.type = isHidden ? "text" : "password";
-    togglePassword.textContent = isHidden ? "Hide" : "Show";
-    togglePassword.setAttribute(
-        "aria-label",
-        isHidden ? "Hide password" : "Show password"
-    );
+toggle.addEventListener("click", () => {
+    const show = password.type === "password";
+    password.type = confirmation.type = show ? "text" : "password";
+    toggle.textContent = show ? "Hide" : "Show";
+    toggle.setAttribute("aria-label", show ? "Hide passwords" : "Show passwords");
 });
 
-function showError(text) {
-    message.textContent = text;
-    message.className = "error";
-}
-
-async function postJson(url, body) {
-    const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-    });
-    const data = await response.json().catch(() => ({}));
-    return { ok: response.ok, data };
-}
-
-registerForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
-
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
+form.addEventListener("input", () => {
+    confirmation.setCustomValidity("");
     message.textContent = "";
-    message.className = "";
+});
 
-    if (!email || !password) {
-        showError("Please fill in all fields.");
-        return;
-    }
-    if (!emailInput.validity.valid) {
-        showError("Please enter a valid email.");
-        return;
-    }
-    if (password.length < 8) {
-        showError("Password must be at least 8 characters.");
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+
+    if (password.value !== confirmation.value) {
+        confirmation.setCustomValidity("Passwords do not match.");
+        confirmation.reportValidity();
         return;
     }
 
-    const submitButton = registerForm.querySelector("button[type=submit]");
-    submitButton.disabled = true;
+    submit.disabled = true;
+    message.classList.remove("error");
+    message.textContent = "Creating your account…";
 
     try {
-        const created = await postJson("/api/register", { email, password });
-        if (!created.ok) {
-            showError(created.data.error || "Sign up failed. Please try again.");
+        const response = await fetch(form.action, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: email.value.trim(), password: password.value }),
+        });
+        if (response.status === 201) {
+            form.reset();
+            form.hidden = true;
+            message.textContent = "Your account was created.";
+            document.querySelector(".signup-text").textContent = "";
+            const signIn = document.createElement("a");
+            signIn.href = "login.html";
+            signIn.textContent = "Back to sign in";
+            document.querySelector(".signup-text").append(signIn);
+            signIn.focus();
             return;
         }
-        // Registering doesn't log in, so log in with the same details.
-        const loggedIn = await postJson("/api/login", { email, password });
-        window.location.href = loggedIn.ok ? "index.html" : "login.html";
-    } catch (error) {
-        showError("Could not reach the server. Please try again.");
+
+        const data = await response.json().catch(() => ({}));
+        message.classList.add("error");
+        message.textContent = data.error || "Could not create your account. Try again.";
+    } catch {
+        message.classList.add("error");
+        message.textContent = "Could not reach the server. Try again.";
     } finally {
-        submitButton.disabled = false;
+        submit.disabled = false;
     }
 });
