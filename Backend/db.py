@@ -98,3 +98,13 @@ def init_db():
     db = get_db()
     db.executescript(SCHEMA)
     db.commit()
+
+
+def init_app(app):
+    """Close connections after each request and create any missing tables.
+
+    Called once from create_app() in app.py.
+    """
+    app.teardown_appcontext(close_db)
+    with app.app_context():
+        init_db()
