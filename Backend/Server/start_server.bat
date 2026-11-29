@@ -1,11 +1,14 @@
 @echo off
 setlocal
 
-if not exist "..\.venv\Scripts\python.exe" (
+for %%I in ("%~dp0..") do set "BACKEND_DIR=%%~fI"
+set "PYTHON=%BACKEND_DIR%\.venv\Scripts\python.exe"
+
+if not exist "%PYTHON%" (
     echo Backend virtual environment not found.
-    echo Create it with: py -m venv Backend\.venv
-    echo Then install dependencies with: Backend\.venv\Scripts\python.exe -m pip install -r Backend\requirements.txt
+    echo Create it with: py -m venv "%BACKEND_DIR%\.venv"
+    echo Then install dependencies with: "%PYTHON%" -m pip install -r "%BACKEND_DIR%\requirements.txt"
     exit /b 1
 )
 
-"..\.venv\Scripts\python.exe" "%~dp0start_server.py"
+"%PYTHON%" "%~dp0start_server.py"
