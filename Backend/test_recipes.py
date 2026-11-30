@@ -210,6 +210,55 @@ def test_generate_success(app, client):
     assert sent_request(fake.calls[0])["servings"] == 3
 
 
+def test_generated_recipes_are_only_persisted_after_save(app, client):
+    use_fake(app, reply(recipe()))
+    generated = generate(client, {"ingredients": ["eggs", "rice"]}).get_json()
+    assert client.get("/api/recipes").get_json() == {"recipes": []}
+
+    saved = client.post("/api/recipes", json={
+        **generated["recipes"][0],
+        "source_ingredients": generated["ingredients"],
+        "model": generated["model"],
+    })
+    assert saved.status_code == 201
+    saved_recipe = saved.get_json()["recipe"]
+    assert saved_recipe["title"] == "Spinach egg fried rice"
+    assert saved_recipe["source_ingredients"] == ["eggs", "rice"]
+    assert saved_recipe["ingredients"][0] == {
+        "name": "eggs",
+        "amount": "2",
+        "in_pantry": True,
+    }
+
+    listed = client.get("/api/recipes").get_json()["recipes"]
+    assert len(listed) == 1
+    assert listed[0]["id"] == saved_recipe["id"]
+    assert listed[0]["steps"] == recipe()["steps"]
+
+
+def test_saved_recipes_are_private_and_can_be_deleted(app, client):
+    response = client.post("/api/recipes", json=recipe())
+    recipe_id = response.get_json()["recipe"]["id"]
+
+    other = app.test_client()
+    other.post("/api/register", json={"email": "b@example.com", "password": "password123"})
+    other.post("/api/login", json={"email": "b@example.com", "password": "password123"})
+    assert other.get("/api/recipes").get_json() == {"recipes": []}
+    assert other.delete(f"/api/recipes/{recipe_id}").status_code == 404
+
+    assert client.delete(f"/api/recipes/{recipe_id}").status_code == 200
+    assert client.get("/api/recipes").get_json() == {"recipes": []}
+
+
+def test_save_recipe_requires_valid_data(app, client):
+    response = client.post("/api/recipes", json={
+        **recipe(),
+        "ingredients": [{"name": "salt", "amount": "", "in_pantry": "yes"}],
+    })
+    assert response.status_code == 400
+    assert client.get("/api/recipes").get_json() == {"recipes": []}
+
+
 @pytest.mark.parametrize("body", [
     {},
     {"ingredients": []},

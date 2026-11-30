@@ -137,12 +137,18 @@ button, input { font: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .recipe-card { flex: none; border: 1px solid var(--line); border-radius: 0.75rem; padding: 1rem 1.1rem; background: #fff; }
+.recipe-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
 .recipe-card h3 { margin: 0 0 0.2rem; font: bold 1.2rem Georgia, serif; }
+.recipe-action { flex: none; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.4rem 0.65rem; background: #f2f7ef; color: var(--green); font-weight: bold; cursor: pointer; }
+.recipe-action:disabled { opacity: 0.65; cursor: wait; }
 .recipe-card h4 { margin: 0.85rem 0 0.35rem; font-size: 0.9375rem; }
 .recipe-card p { margin: 0; line-height: 1.5; }
 .recipe-card .recipe-meta { color: var(--green); font-size: 0.875rem; font-weight: bold; margin-bottom: 0.4rem; }
 .recipe-card ul, .recipe-card ol { margin: 0; padding-left: 1.25rem; line-height: 1.6; }
 .need { margin-left: 0.4rem; font-size: 0.75rem; font-weight: bold; color: #8a5300; background: #f9eeda; border-radius: 0.3rem; padding: 0.05rem 0.4rem; }
+.saved-recipes { grid-column: 1 / -1; padding: 1.25rem; }
+.saved-recipes > p { margin-top: 0.75rem; }
+.saved-recipes-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0.75rem; margin-top: 1rem; }
 
 @media (max-width: 720px) {
     #user-email { display: none; }
