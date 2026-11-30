@@ -22,7 +22,7 @@ Run tests: `python -m pytest`
 | Variable | Default | Description |
 |---|---:|---|
 | `HOST` | `0.0.0.0` | Interface to bind |
-| `PORT` | `5000` | TCP port |
+| `PORT` | `90` | TCP port |
 | `WAITRESS_THREADS` | `4` | Request worker threads |
 
 When serving over HTTPS, also set `SESSION_COOKIE_SECURE=1` (see below).
