@@ -13,7 +13,7 @@ from app import create_app
 
 
 def _port() -> int:
-    value = os.getenv("PORT", "5000")
+    value = os.getenv("PORT", "90")
     try:
         port = int(value)
     except ValueError as exc:
