@@ -17,7 +17,7 @@ Run tests: `python -m pytest`
 
 ## Production server
 
-`python Server\start_server.py` runs the app with Waitress, a production server. On Windows, `start_server.bat` in `Backend\Server` does the same using `Backend\.venv`. It binds to all interfaces by default so a hosting provider or another device on the network can reach it.
+`python Server\start_server.py` runs the app with Waitress, a production server. On Windows, `start_server.bat` in `Backend\Server` creates `Backend\.venv` if needed and installs/checks the dependencies in `requirements.txt` before starting. The launcher can be run from any working directory. It binds to all interfaces by default so a hosting provider or another device on the network can reach it.
 
 | Variable | Default | Description |
 |---|---:|---|
