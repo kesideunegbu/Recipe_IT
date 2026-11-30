@@ -3,43 +3,95 @@ const ingredientInput = document.getElementById("ingredient");
 const ingredients = document.getElementById("ingredients");
 const pantryEmpty = document.getElementById("pantry-empty");
 const pantryStatus = document.getElementById("pantry-status");
-const pantry = new Set();
+const pantry = new Map();
 
-pantryForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const added = [];
-
-    for (const item of ingredientInput.value.split(",")) {
-        const ingredient = item.trim().toLowerCase();
-        if (!ingredient || pantry.has(ingredient)) continue;
-        pantry.add(ingredient);
-        added.push(ingredient);
-
+function renderPantryItems(items) {
+    pantry.clear();
+    ingredients.replaceChildren();
+    for (const item of items) {
+        pantry.set(item.name, item.id);
         const entry = document.createElement("li");
         const remove = document.createElement("button");
         remove.type = "button";
-        remove.textContent = ingredient + " ×";
-        remove.setAttribute("aria-label", "Remove " + ingredient);
-        remove.addEventListener("click", () => {
-            pantry.delete(ingredient);
-            entry.remove();
-            pantryEmpty.hidden = pantry.size > 0;
-            pantryStatus.textContent = "Removed " + ingredient + ".";
-            ingredientInput.focus();
+        remove.textContent = item.name + " ×";
+        remove.setAttribute("aria-label", "Remove " + item.name);
+        remove.addEventListener("click", async () => {
+            remove.disabled = true;
+            try {
+                const response = await fetch("/api/pantry/" + item.id, { method: "DELETE" });
+                if (response.status === 401) {
+                    window.location.assign("login.html");
+                    return;
+                }
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Could not remove ingredient.");
+                pantry.delete(item.name);
+                entry.remove();
+                pantryEmpty.hidden = pantry.size > 0;
+                pantryStatus.textContent = "Removed " + item.name + ".";
+            } catch (error) {
+                remove.disabled = false;
+                pantryStatus.textContent = error.message || "Could not remove ingredient.";
+            }
         });
         entry.append(remove);
         ingredients.append(entry);
     }
-
     pantryEmpty.hidden = pantry.size > 0;
-    pantryStatus.textContent = added.length ? "Added " + added.join(", ") + "." : "No new ingredients added.";
-    pantryForm.reset();
-    ingredientInput.focus();
+}
+
+async function loadPantry() {
+    try {
+        const response = await fetch("/api/pantry");
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not load pantry.");
+        renderPantryItems(data.items);
+    } catch (error) {
+        pantryStatus.textContent = error.message || "Could not load pantry.";
+    }
+}
+
+pantryForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const addButton = pantryForm.querySelector('button[type="submit"]');
+    const requested = ingredientInput.value.split(",").map((item) => item.trim()).filter(Boolean);
+    if (!requested.length || addButton.disabled) return;
+    addButton.disabled = true;
+    try {
+        const response = await fetch("/api/pantry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ingredients: requested }),
+        });
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not save ingredients.");
+        renderPantryItems(data.items);
+        pantryStatus.textContent = data.added.length
+            ? "Added " + data.added.join(", ") + "."
+            : "Those ingredients are already in your pantry.";
+        pantryForm.reset();
+        ingredientInput.focus();
+    } catch (error) {
+        pantryStatus.textContent = error.message || "Could not save ingredients.";
+    } finally {
+        addButton.disabled = false;
+    }
 });
 
 const chatForm = document.getElementById("chat-form");
 const promptInput = document.getElementById("prompt");
 const conversation = document.getElementById("conversation");
+const savedRecipesList = document.getElementById("saved-recipes-list");
+const savedRecipesEmpty = document.getElementById("saved-recipes-empty");
+const savedRecipesStatus = document.getElementById("saved-recipes-status");
 
 for (const suggestion of document.querySelectorAll(".suggestions button")) {
     suggestion.addEventListener("click", () => {
@@ -61,12 +113,27 @@ function say(className, text) {
     return bubble;
 }
 
-function recipeCard(recipe) {
+function recipeCard(recipe, options = {}) {
     const card = document.createElement("article");
     card.className = "recipe-card";
 
     const title = document.createElement("h3");
     title.textContent = recipe.title;
+    const heading = document.createElement("div");
+    heading.className = "recipe-card-header";
+    heading.append(title);
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "recipe-action";
+    if (options.saved) {
+        action.textContent = "Delete";
+        action.setAttribute("aria-label", "Delete saved recipe " + recipe.title);
+        action.addEventListener("click", () => deleteSavedRecipe(recipe.id, card, action));
+    } else {
+        action.textContent = "Save recipe";
+        action.addEventListener("click", () => saveRecipe(recipe, options, action));
+    }
+    heading.append(action);
 
     const meta = document.createElement("p");
     meta.className = "recipe-meta";
@@ -103,9 +170,82 @@ function recipeCard(recipe) {
     const stepsHeading = document.createElement("h4");
     stepsHeading.textContent = "Steps";
 
-    card.append(title, meta, description, ingredientsHeading, ingredientList, stepsHeading, steps);
+    card.append(heading, meta, description, ingredientsHeading, ingredientList, stepsHeading, steps);
     return card;
 }
+
+function renderSavedRecipes(recipes) {
+    savedRecipesList.replaceChildren();
+    for (const recipe of recipes) {
+        savedRecipesList.append(recipeCard(recipe, { saved: true }));
+    }
+    savedRecipesEmpty.hidden = recipes.length > 0;
+}
+
+async function loadSavedRecipes() {
+    try {
+        const response = await fetch("/api/recipes");
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not load saved recipes.");
+        renderSavedRecipes(data.recipes);
+    } catch (error) {
+        savedRecipesStatus.textContent = error.message || "Could not load saved recipes.";
+    }
+}
+
+async function saveRecipe(recipe, options, button) {
+    button.disabled = true;
+    try {
+        const response = await fetch("/api/recipes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                ...recipe,
+                source_ingredients: options.sourceIngredients,
+                model: options.model,
+            }),
+        });
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not save recipe.");
+        button.textContent = "Saved";
+        savedRecipesList.prepend(recipeCard(data.recipe, { saved: true }));
+        savedRecipesEmpty.hidden = true;
+        savedRecipesStatus.textContent = "Saved " + data.recipe.title + ".";
+    } catch (error) {
+        button.disabled = false;
+        savedRecipesStatus.textContent = error.message || "Could not save recipe.";
+    }
+}
+
+async function deleteSavedRecipe(id, card, button) {
+    button.disabled = true;
+    try {
+        const response = await fetch("/api/recipes/" + id, { method: "DELETE" });
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not delete recipe.");
+        card.remove();
+        savedRecipesEmpty.hidden = savedRecipesList.childElementCount > 0;
+        savedRecipesStatus.textContent = "Saved recipe deleted.";
+    } catch (error) {
+        button.disabled = false;
+        savedRecipesStatus.textContent = error.message || "Could not delete recipe.";
+    }
+}
+
+loadPantry();
+loadSavedRecipes();
 
 chatForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -133,7 +273,7 @@ chatForm.addEventListener("submit", async (event) => {
         const response = await fetch("/api/recipes/generate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ingredients: [...pantry], note: prompt }),
+            body: JSON.stringify({ ingredients: [...pantry.keys()], note: prompt }),
         });
         if (response.status === 401) {
             window.location.assign("login.html");
@@ -151,7 +291,10 @@ chatForm.addEventListener("submit", async (event) => {
         thinking.textContent = "Here " + (count === 1 ? "is 1 idea" : "are " + count + " ideas") +
             " using your pantry:";
         for (const recipe of data.recipes) {
-            conversation.append(recipeCard(recipe));
+            conversation.append(recipeCard(recipe, {
+                sourceIngredients: data.ingredients,
+                model: data.model,
+            }));
         }
         thinking.scrollIntoView({ block: "start", behavior: "smooth" });
     } catch {

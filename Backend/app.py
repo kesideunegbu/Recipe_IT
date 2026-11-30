@@ -16,6 +16,7 @@ from flask import Flask, redirect, session
 
 import auth
 import db
+import pantry
 import recipes
 from config import FRONTEND_DIR, load_config
 from generator import RecipeGenerator
@@ -31,6 +32,7 @@ def create_app(database=None, secret_key=None):
 
     db.init_app(app)
     app.register_blueprint(auth.bp)
+    app.register_blueprint(pantry.bp)
     app.register_blueprint(recipes.bp)
 
     # One Gemini client for the whole app (None if GEMINI_API_KEY is unset;

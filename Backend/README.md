@@ -19,6 +19,8 @@ Run tests: `python -m pytest`
 
 `python Server\start_server.py` runs the app with Waitress, a production server. On Windows, `start_server.bat` in `Backend\Server` creates `Backend\.venv` if needed and installs/checks the dependencies in `requirements.txt` before starting. The launcher can be run from any working directory. It binds to all interfaces by default so a hosting provider or another device on the network can reach it.
 
+For step-by-step Windows, Linux, LAN, and public-hosting instructions, see the [server hosting guide](Server/README.md).
+
 | Variable | Default | Description |
 |---|---:|---|
 | `HOST` | `0.0.0.0` | Interface to bind |
@@ -29,7 +31,7 @@ When serving over HTTPS, also set `SESSION_COOKIE_SECURE=1` (see below).
 
 ## Configuration (`.env`)
 
-Settings are read from environment variables, falling back to `Backend/.env`. `.env` is git-ignored; **never commit it**. `.env.example` lists every setting.
+Settings are read from environment variables, falling back to `Backend/.env`. `.env` is git-ignored; **never commit it**.
 
 | Variable | Purpose |
 |---|---|
@@ -52,7 +54,8 @@ Settings are read from environment variables, falling back to `Backend/.env`. `.
 | `config.py` | Reads settings from the environment / `.env` |
 | `db.py` | `get_db()` connection per request, and `SCHEMA` (add new tables here) |
 | `auth.py` | Blueprint for register / login / logout / me, and `@login_required` |
-| `recipes.py` | Blueprint for `/api/recipes/*`; validates input |
+| `pantry.py` | Authenticated API for persistent pantry ingredients |
+| `recipes.py` | Recipe generation, saving, listing, and deletion; validates input |
 | `generator.py` | Calls Gemini (fallback model, timeout) and cleans up its recipes |
 | `ratelimit.py` | In-memory per-user limit on recipe generation |
 | `passwords.py` | Argon2id hashing and password rules |
@@ -95,6 +98,21 @@ A successful login sets a signed, HttpOnly session cookie (valid 7 days). The br
 | `POST /api/logout` | `200 {"message": "Logged out."}` | — |
 
 Pages that need a login include `<script src="auth.js" defer></script>`, which redirects to the login page when the user isn't logged in.
+
+### Pantry and saved recipes
+
+Pantry ingredients are stored per account and loaded when the dashboard opens. Generated recipes are **not** saved automatically; select **Save recipe** on a generated recipe to keep it. Saved recipes appear in the Saved recipes section and can be deleted there.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/pantry` | List the signed-in user's pantry ingredients |
+| `POST /api/pantry` | Add ingredients: `{"ingredients": ["eggs", "rice"]}` |
+| `DELETE /api/pantry/<id>` | Remove one pantry ingredient |
+| `GET /api/recipes` | List the signed-in user's saved recipes |
+| `POST /api/recipes` | Save a generated recipe |
+| `DELETE /api/recipes/<id>` | Delete one saved recipe and its ingredients |
+
+All of these endpoints require login and only access the signed-in user's data.
 
 ### Recipe generation
 
