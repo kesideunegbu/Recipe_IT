@@ -34,6 +34,10 @@ DEFAULT_GEMINI_TIMEOUT_SECONDS = 30
 # per-day cap bounds what one account can cost.
 DEFAULT_GENERATE_PER_MINUTE = 10
 DEFAULT_GENERATE_PER_DAY = 100
+# Fridge scans are more expensive than text requests, so keep their limits lower.
+DEFAULT_SCAN_PER_MINUTE = 3
+DEFAULT_SCAN_PER_DAY = 20
+MAX_IMAGE_BYTES = 30 * 1024 * 1024
 
 # How long a login lasts before the user has to sign in again.
 SESSION_LIFETIME = timedelta(days=7)
@@ -83,6 +87,11 @@ def load_config(database=None, secret_key=None):
         "GENERATE_PER_DAY": _positive_int(
             "GENERATE_PER_DAY", DEFAULT_GENERATE_PER_DAY
         ),
+        "SCAN_PER_MINUTE": _positive_int("SCAN_PER_MINUTE", DEFAULT_SCAN_PER_MINUTE),
+        "SCAN_PER_DAY": _positive_int("SCAN_PER_DAY", DEFAULT_SCAN_PER_DAY),
+        # Leave room for multipart headers; the route checks the image itself.
+        "MAX_CONTENT_LENGTH": MAX_IMAGE_BYTES + 64 * 1024,
+        "MAX_IMAGE_BYTES": MAX_IMAGE_BYTES,
     }
 
 

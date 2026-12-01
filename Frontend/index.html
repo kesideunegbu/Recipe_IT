@@ -33,6 +33,19 @@
                     <button type="submit">Add</button>
                 </div>
             </form>
+            <form id="scan-form" class="scan-form">
+                <label for="fridge-photo">Or scan a fridge photo</label>
+                <input id="fridge-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required>
+                <img id="photo-preview" class="photo-preview" alt="Selected fridge photo preview" hidden>
+                <button id="scan-button" type="submit">Scan photo</button>
+            </form>
+            <p id="scan-status" class="muted scan-status" role="status" aria-live="polite"></p>
+            <section id="scan-results" class="scan-results" aria-labelledby="scan-results-title" hidden>
+                <h3 id="scan-results-title">Check the detected ingredients</h3>
+                <p class="muted">Gemini can make mistakes. Uncheck anything that isn't in your fridge.</p>
+                <ul id="scan-suggestions" class="scan-suggestions"></ul>
+                <button id="add-suggestions" class="add-suggestions" type="button">Add selected to pantry</button>
+            </section>
             <p id="pantry-empty" class="muted">Your ingredients will appear here.</p>
             <ul id="ingredients" class="ingredients" aria-label="Added ingredients"></ul>
             <p id="pantry-status" class="sr-only" role="status"></p>

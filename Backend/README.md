@@ -43,6 +43,8 @@ Settings are read from environment variables, falling back to `Backend/.env`. `.
 | `GEMINI_TIMEOUT_SECONDS` | Optional. Give up on a Gemini call after this many seconds; default `30`. |
 | `GENERATE_PER_MINUTE` | Optional. Recipe generations each user may make per minute; default `10`. |
 | `GENERATE_PER_DAY` | Optional. Recipe generations each user may make per 24 hours; default `100`. Caps what one account can cost. |
+| `SCAN_PER_MINUTE` | Optional. Fridge photo scans each user may make per minute; default `3`. |
+| `SCAN_PER_DAY` | Optional. Fridge photo scans each user may make per 24 hours; default `20`. |
 | `SESSION_COOKIE_SECURE` | Optional. Set to `1` when served over HTTPS so the cookie is never sent over plain HTTP. |
 | `DATABASE_PATH` | Optional. SQLite file; default `Backend/recipe_it.db`. |
 
@@ -56,7 +58,7 @@ Settings are read from environment variables, falling back to `Backend/.env`. `.
 | `auth.py` | Blueprint for register / login / logout / me, and `@login_required` |
 | `pantry.py` | Authenticated API for persistent pantry ingredients |
 | `recipes.py` | Recipe generation, saving, listing, and deletion; validates input |
-| `generator.py` | Calls Gemini (fallback model, timeout) and cleans up its recipes |
+| `generator.py` | Calls Gemini for recipes and fridge-photo ingredient recognition (fallback model, timeout) |
 | `ratelimit.py` | In-memory per-user limit on recipe generation |
 | `passwords.py` | Argon2id hashing and password rules |
 
@@ -66,7 +68,7 @@ New features go in their own blueprint module (for example `pantry.py`), registe
 
 ## Endpoints
 
-All take and return JSON. Errors come back as `{"error": "message to show the user"}`.
+Most endpoints take and return JSON. The fridge photo endpoint takes multipart form data. Errors come back as `{"error": "message to show the user"}`.
 
 ### Accounts
 
@@ -107,12 +109,15 @@ Pantry ingredients are stored per account and loaded when the dashboard opens. G
 |---|---|
 | `GET /api/pantry` | List the signed-in user's pantry ingredients |
 | `POST /api/pantry` | Add ingredients: `{"ingredients": ["eggs", "rice"]}` |
+| `POST /api/pantry/recognize-image` | Scan a `multipart/form-data` field named `image`; returns ingredient suggestions without saving them |
 | `DELETE /api/pantry/<id>` | Remove one pantry ingredient |
 | `GET /api/recipes` | List the signed-in user's saved recipes |
 | `POST /api/recipes` | Save a generated recipe |
 | `DELETE /api/recipes/<id>` | Delete one saved recipe and its ingredients |
 
 All of these endpoints require login and only access the signed-in user's data.
+
+Fridge scans accept JPEG, PNG, or WebP images up to 30 MB. The backend checks the content signature, sends the image to Gemini for recognition, and does not store it. The response contains suggested names; the user reviews them and explicitly adds selected items through `POST /api/pantry`. Scan quotas use `SCAN_PER_MINUTE` and `SCAN_PER_DAY`.
 
 ### Recipe generation
 
