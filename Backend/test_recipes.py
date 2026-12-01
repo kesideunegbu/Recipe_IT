@@ -163,6 +163,40 @@ def test_no_api_key_means_no_generator():
     assert RecipeGenerator.from_config({"GEMINI_API_KEY": None}) is None
 
 
+def test_recognizes_and_cleans_image_ingredients():
+    response = SimpleNamespace(
+        parsed=None,
+        text=json.dumps({"ingredients": [" Eggs ", "milk", "eggs", "bad<script>", "x" * 80]}),
+    )
+    gen, client = make_generator(response)
+    ingredients, model = gen.recognize_ingredients(b"\xff\xd8\xffimage", "image/jpeg")
+    assert ingredients == ["eggs", "milk"]
+    assert model == "fast-model"
+    call = client.calls[0]
+    assert isinstance(call["contents"], list)
+    assert "visible" in call["contents"][0]
+    assert call["contents"][1].inline_data.mime_type == "image/jpeg"
+    assert call["config"].response_mime_type == "application/json"
+
+
+def test_image_scan_retries_busy_model():
+    gen, client = make_generator(
+        api_error(503),
+        SimpleNamespace(parsed=None, text=json.dumps({"ingredients": ["rice"]})),
+    )
+    ingredients, model = gen.recognize_ingredients(b"\x89PNG\r\n\x1a\nimage", "image/png")
+    assert ingredients == ["rice"]
+    assert model == "fallback-model"
+    assert [call["model"] for call in client.calls] == ["fast-model", "fallback-model"]
+
+
+def test_image_scan_with_no_usable_ingredients_gives_422():
+    gen, _ = make_generator(SimpleNamespace(parsed=None, text=json.dumps({"ingredients": ["<script>"]})))
+    with pytest.raises(GenerationError) as exc:
+        gen.recognize_ingredients(b"\xff\xd8\xffimage", "image/jpeg")
+    assert exc.value.status == 422
+
+
 # --- endpoint ----------------------------------------------------------------
 
 @pytest.fixture

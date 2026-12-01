@@ -12,7 +12,8 @@ Run with:  python app.py   then open http://127.0.0.1:5000
 
 import logging
 
-from flask import Flask, redirect, session
+from flask import Flask, jsonify, redirect, session
+from werkzeug.exceptions import RequestEntityTooLarge
 
 import auth
 import db
@@ -43,10 +44,18 @@ def create_app(database=None, secret_key=None):
         (app.config["GENERATE_PER_MINUTE"], 60),
         (app.config["GENERATE_PER_DAY"], 24 * 60 * 60),
     ])
+    app.extensions["scan_limiter"] = RateLimiter([
+        (app.config["SCAN_PER_MINUTE"], 60),
+        (app.config["SCAN_PER_DAY"], 24 * 60 * 60),
+    ])
     if app.extensions["recipe_generator"] is None:
         logging.getLogger(__name__).warning(
             "GEMINI_API_KEY is not set; recipe generation is disabled."
         )
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def request_too_large(_error):
+        return jsonify(error="Image is too large. Choose an image under 30 MB."), 413
 
     @app.get("/")
     def index():

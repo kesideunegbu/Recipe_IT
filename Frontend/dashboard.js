@@ -4,6 +4,15 @@ const ingredients = document.getElementById("ingredients");
 const pantryEmpty = document.getElementById("pantry-empty");
 const pantryStatus = document.getElementById("pantry-status");
 const pantry = new Map();
+const scanForm = document.getElementById("scan-form");
+const photoInput = document.getElementById("fridge-photo");
+const photoPreview = document.getElementById("photo-preview");
+const scanButton = document.getElementById("scan-button");
+const scanStatus = document.getElementById("scan-status");
+const scanResults = document.getElementById("scan-results");
+const scanSuggestions = document.getElementById("scan-suggestions");
+const addSuggestionsButton = document.getElementById("add-suggestions");
+let photoPreviewUrl = null;
 
 function renderPantryItems(items) {
     pantry.clear();
@@ -83,6 +92,101 @@ pantryForm.addEventListener("submit", async (event) => {
         pantryStatus.textContent = error.message || "Could not save ingredients.";
     } finally {
         addButton.disabled = false;
+    }
+});
+
+photoInput.addEventListener("change", () => {
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    photoPreviewUrl = photoInput.files[0] ? URL.createObjectURL(photoInput.files[0]) : null;
+    photoPreview.src = photoPreviewUrl || "";
+    photoPreview.hidden = !photoPreviewUrl;
+    scanResults.hidden = true;
+    scanStatus.classList.remove("error");
+    scanStatus.textContent = "";
+});
+
+scanForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const image = photoInput.files[0];
+    if (!image || scanButton.disabled) return;
+
+    scanButton.disabled = true;
+    scanStatus.classList.remove("error");
+    scanStatus.textContent = "Scanning the photo…";
+    scanResults.hidden = true;
+    try {
+        const formData = new FormData();
+        formData.append("image", image);
+        const response = await fetch("/api/pantry/recognize-image", {
+            method: "POST",
+            body: formData,
+        });
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not scan this photo.");
+
+        scanSuggestions.replaceChildren();
+        data.ingredients.forEach((name, index) => {
+            const item = document.createElement("li");
+            const label = document.createElement("label");
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.value = name;
+            checkbox.checked = true;
+            checkbox.id = "scan-suggestion-" + index;
+            const text = document.createElement("span");
+            text.textContent = name;
+            label.htmlFor = checkbox.id;
+            label.append(checkbox, text);
+            item.append(label);
+            scanSuggestions.append(item);
+        });
+        scanResults.hidden = false;
+        scanStatus.textContent = "Review the suggestions, then choose which to add.";
+    } catch (error) {
+        scanStatus.classList.add("error");
+        scanStatus.textContent = error.message || "Could not scan this photo.";
+    } finally {
+        scanButton.disabled = false;
+    }
+});
+
+addSuggestionsButton.addEventListener("click", async () => {
+    const selected = [...scanSuggestions.querySelectorAll('input[type="checkbox"]:checked')]
+        .map((checkbox) => checkbox.value);
+    if (!selected.length || addSuggestionsButton.disabled) {
+        scanStatus.textContent = "Select at least one ingredient to add.";
+        return;
+    }
+
+    addSuggestionsButton.disabled = true;
+    scanStatus.classList.remove("error");
+    scanStatus.textContent = "Adding ingredients…";
+    try {
+        const response = await fetch("/api/pantry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ingredients: selected }),
+        });
+        if (response.status === 401) {
+            window.location.assign("login.html");
+            return;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not save ingredients.");
+        renderPantryItems(data.items);
+        scanResults.hidden = true;
+        scanStatus.textContent = data.added.length
+            ? "Added " + data.added.join(", ") + " to your pantry."
+            : "Those ingredients are already in your pantry.";
+    } catch (error) {
+        scanStatus.classList.add("error");
+        scanStatus.textContent = error.message || "Could not save ingredients.";
+    } finally {
+        addSuggestionsButton.disabled = false;
     }
 });
 
